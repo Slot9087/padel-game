@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- saved data
   const KEY = 'padel.v1';
   const store = { look: Object.assign({}, Padel.DEFAULT_LOOK),
-    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', sound: true },
+    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', swing: true, sound: true },
     best: {}, seen: {},
     career: { attrs: { speed: 0, control: 0, power: 0 }, points: 0, beaten: {}, goals: {} } };
   try {
@@ -29,8 +29,69 @@
   let mode = 'menu', paused = false, overAt = 0, lastStart = null, current = null, coach = null;
   const DRILL_STROKE = { deep: 'drive', lob: 'lob', glass: 'drive', smash: 'smash', bandeja: 'bandeja', vibora: 'vibora', aim: 'volley' };
   const COACH_SECONDS = 4.2;
-  function startCoach(id) { coach = { id: id, t: 0 }; ui.coachCard = { id: id, u: 0 }; ui.joy.active = false; ui.joy.dx = ui.joy.dy = 0; }
-  function endCoach() { coach = null; ui.coachCard = null; input.shot = null; }
+  function startCoach(id) { coach = { id: id, t: 0, trace: null }; ui.coachCard = { id: id, u: 0, trace: null }; ui.joy.active = false; ui.joy.dx = ui.joy.dy = 0; }
+  function endCoach() {
+    const was = mode;
+    coach = null; ui.coachCard = null; input.shot = null;
+    if (was === 'trainer') { mode = 'menu'; show('technique'); }
+  }
+
+  // ---------------------------------------------------------------- "your turn": trace the swing with a finger
+  // How long the traced swing should take for each stroke, in seconds, and what to say when it is too slow or too fast.
+  const TEMPO = {
+    drive: [0.25, 0.9, 'Too slow: accelerate through the ball.', 'Too rushed: smooth and through.'],
+    lob: [0.5, 1.5, 'Too slow: one smooth lift.', 'Too fast. The lob is a smooth lift, not a hit.'],
+    chiquita: [0.6, 1.8, 'A touch quicker.', 'Too hard. Soft hands: this is a touch shot.'],
+    volley: [0.1, 0.6, 'Too slow: a volley is a short, firm punch.', 'Good and sharp.'],
+    bandeja: [0.4, 1.2, 'Too slow: keep it flowing.', 'Too hard. The bandeja is controlled, about 60% power.'],
+    vibora: [0.2, 0.8, 'Whip it faster: the vibora needs racket speed.', 'Even the vibora needs some control.'],
+    smash: [0.12, 0.6, 'Faster: reach up and snap down.', 'Good and fast.']
+  };
+  function newTrace() { return { phase: 'ready', idx: 0, devSum: 0, n: 0, t0: 0, contactDev: 99, checks: null, shown: 0, finger: null, pid: -1 }; }
+  function traceReach() { const p = R.tracePath; return p ? Math.max(16, Math.min(30, p.len * 0.2)) : 24; }
+  function traceDown(p, pid) {
+    const tr = coach.trace, path = R.tracePath;
+    if (!path || tr.phase === 'drawing' || (tr.phase === 'result' && tr.shown < 0.5)) return;
+    if (Math.hypot(p.x - path.pts[0][0], p.y - path.pts[0][1]) > 40) return;
+    Object.assign(tr, newTrace(), { phase: 'drawing', t0: performance.now(), finger: p, pid: pid });
+  }
+  function traceMove(p, pid) {
+    const tr = coach.trace, path = R.tracePath;
+    if (!path || tr.phase !== 'drawing' || pid !== tr.pid) return;
+    const pts = path.pts, reach = traceReach();
+    let best = tr.idx, dev = 1e9;
+    for (let i = Math.max(0, tr.idx - 1); i <= Math.min(pts.length - 1, tr.idx + 4); i++) {
+      const d = Math.hypot(p.x - pts[i][0], p.y - pts[i][1]);
+      if (d < dev) dev = d;
+      if (i > tr.idx && d <= reach) best = i;
+    }
+    tr.devSum += dev; tr.n++; tr.finger = p;
+    if (tr.idx < path.contact && best >= path.contact) tr.contactDev = Math.hypot(p.x - pts[path.contact][0], p.y - pts[path.contact][1]);
+    tr.idx = best;
+    if (best === pts.length - 1) traceEnd(true);
+  }
+  function traceEnd(done) {
+    const tr = coach.trace, path = R.tracePath;
+    if (!tr || tr.phase !== 'drawing') return;
+    const dur = (performance.now() - tr.t0) / 1000, avg = tr.devSum / Math.max(1, tr.n), sp = TEMPO[coach.id], reach = traceReach();
+    const hitBall = tr.idx >= path.contact && tr.contactDev <= reach;
+    tr.checks = [];
+    if (!done) tr.checks.push({ ok: false, text: tr.idx < path.contact ? 'You stopped before the ball. Swing through it.' : 'Follow through: do not stop at the ball. Trace all the way to END.' });
+    else tr.checks.push(avg <= reach * 0.6 ? { ok: true, text: 'Swing path: on the line.' } : { ok: false, text: 'Swing path: you drifted off the line. Follow the racket path.' });
+    tr.checks.push(hitBall ? { ok: true, text: 'Contact: through the ball.' } : { ok: false, text: 'Contact: pass through the ring where the ball is.' });
+    if (done) tr.checks.push(dur < sp[0] ? { ok: coach.id === 'volley' || coach.id === 'smash', text: sp[3] }
+      : dur > sp[1] ? { ok: false, text: sp[2] } : { ok: true, text: 'Tempo: right for this shot.' });
+    const good = tr.checks.every(function (k) { return k.ok; });
+    tr.phase = 'result'; tr.shown = 0; tr.done = done;
+    blip(good ? 880 : 200, 0.15, good ? 'sine' : 'sawtooth', good ? 0.25 : 0.12);
+  }
+  function inRect(p, b) { return b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; }
+  // A touch while the coaching card is up: skip the demonstration, trace the swing, or press Continue.
+  function coachDown(p, pid) {
+    if (coach.trace) { if (inRect(p, R.coachBtn)) endCoach(); else traceDown(p, pid); }
+    else if (coach.t > 0.5) { if (store.settings.swing) coach.t = Math.max(coach.t, COACH_SECONDS); else endCoach(); }
+  }
+
   // After the player hits: show the technique for that stroke, depending on the setting.
   function checkCoach() {
     const id = game.coachShot;
@@ -45,7 +106,7 @@
   function rules() { const s = store.settings; return { gamesPerSet: s.gamesPerSet, bestOf: s.bestOf, golden: s.golden, tiebreak: s.tiebreak }; }
 
   function show(name) {
-    ['menu', 'drills', 'player', 'settings', 'pause', 'career', 'analysis'].forEach(function (n) { $('s-' + n).hidden = n !== name; });
+    ['menu', 'drills', 'player', 'settings', 'pause', 'career', 'analysis', 'technique'].forEach(function (n) { $('s-' + n).hidden = n !== name; });
     uiEl.hidden = !name;
     uiEl.scrollTop = 0;
     if (name === 'menu') {
@@ -57,6 +118,7 @@
         : beaten >= total ? 'Completed: all ' + total + ' pairs beaten' : beaten + ' of ' + total + ' pairs beaten';
     }
     if (name === 'career') buildCareer();
+    if (name === 'technique') buildTechnique();
     if (name === 'drills') buildDrills();
   }
   function toMenu(screen) {
@@ -139,6 +201,7 @@
     chips(f, 'Coach hints during play', [[true, 'On'], [false, 'Off']], s, 'coach');
     chips(f, 'Technique coaching (pauses to show you the stroke)', [['first', 'First time for each shot'], ['always', 'Every shot'], ['off', 'Off']], s, 'technique',
       function () { if (s.technique === 'first') { store.seen = {}; save(); } });
+    chips(f, 'Your turn: trace the swing with your finger after each demonstration', [[true, 'On'], [false, 'Off']], s, 'swing');
     chips(f, 'Sound', [[true, 'On'], [false, 'Off']], s, 'sound');
   }
   function buildPauseSound() {
@@ -194,6 +257,24 @@
       const p = document.createElement('p'); p.textContent = d.lesson + (best == null ? '' : ' Best: ' + best + '/10.');
       b.appendChild(st); b.appendChild(t); b.appendChild(p);
       b.addEventListener('click', function () { wake(); startDrill(d.id); });
+      list.appendChild(b);
+    });
+  }
+
+  // ---------------------------------------------------------------- technique screen
+  function buildTechnique() {
+    const list = $('techList'); list.innerHTML = '';
+    $('techHint').textContent = 'Pick a stroke. Watch the demonstration, then trace the racket path with your finger. You get feedback on your swing path, the contact point and your tempo.';
+    ['drive', 'lob', 'chiquita', 'volley', 'bandeja', 'vibora', 'smash'].forEach(function (id) {
+      const s = Padel.Technique.STROKES[id], b = document.createElement('button');
+      b.className = 'card';
+      const t = document.createElement('b'); t.textContent = s.name;
+      const p = document.createElement('p'); p.textContent = s.cues[1];
+      b.appendChild(t); b.appendChild(p);
+      b.addEventListener('click', function () {
+        wake();
+        mode = 'trainer'; show(null); startCoach(id);
+      });
       list.appendChild(b);
     });
   }
@@ -410,8 +491,8 @@
   // ---------------------------------------------------------------- input
   // Returns true when the tap or key was used to move past a title or result screen.
   function advanceScreens() {
-    if (mode !== 'play' || paused) return true;
     if (coach) { if (coach.t > 0.5) endCoach(); return true; }
+    if (mode !== 'play' || paused) return true;
     if (game.state === 'ready') {
       game.start();
       // A drill opens with a demonstration of the stroke it teaches.
@@ -435,6 +516,7 @@
 
   cv.addEventListener('pointerdown', function (e) {
     e.preventDefault(); wake();
+    if (coach) { coachDown(pos(e), e.pointerId); return; }
     if (advanceScreens()) return;
     const p = pos(e);
     for (let i = 0; i < ui.buttons.length; i++) {
@@ -449,6 +531,7 @@
     if (!j.active) { j.active = true; j.id = e.pointerId; j.ox = p.x; j.oy = p.y; j.dx = 0; j.dy = 0; }
   });
   cv.addEventListener('pointermove', function (e) {
+    if (coach && coach.trace) { traceMove(pos(e), e.pointerId); return; }
     const j = ui.joy;
     if (!j.active || e.pointerId !== j.id) return;
     const p = pos(e);
@@ -458,6 +541,7 @@
     j.dx = dx; j.dy = dy;
   });
   function release(e) {
+    if (coach && coach.trace && e.pointerId === coach.trace.pid) traceEnd(false);
     const j = ui.joy;
     if (j.active && e.pointerId === j.id) { j.active = false; j.dx = 0; j.dy = 0; }
   }
@@ -469,7 +553,7 @@
   window.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
-    if (e.repeat || mode !== 'play') return;
+    if (e.repeat || (mode !== 'play' && !coach)) return;
     wake();
     if (k === 'escape' || k === 'p') { setPaused(!paused); return; }
     keys[k] = true;
@@ -510,8 +594,18 @@
       if (!document.hidden) game.update(dt, { mx: 0, my: 0, aim: 0, shot: null });
     } else if (coach && !paused) {
       coach.t += dt;
-      ui.coachCard.u = Math.min(1, coach.t / COACH_SECONDS);
-      if (coach.t > COACH_SECONDS + 2.5) endCoach();
+      // Once the demonstration has played, it is the player's turn to trace the swing.
+      if (!coach.trace && coach.t >= COACH_SECONDS && store.settings.swing) coach.trace = ui.coachCard.trace = newTrace();
+      const tr = coach.trace;
+      if (tr) {
+        if (tr.phase === 'result') tr.shown += dt;
+        const path = R.tracePath;
+        ui.coachCard.u = tr.phase === 'drawing' && path ? Padel.Technique.uAt(path, tr.idx)
+          : tr.phase === 'result' && tr.done && tr.shown < 1.6 ? 0.9 : 0.38;
+      } else {
+        ui.coachCard.u = Math.min(1, coach.t / COACH_SECONDS);
+        if (coach.t > COACH_SECONDS + 2.5 && mode !== 'trainer') endCoach();
+      }
     } else if (!paused) {
       readMove();
       game.update(dt * speed, input);
@@ -529,5 +623,5 @@
   show('menu');
 
   window.__padel = { get game() { return game; }, input: input, ui: ui, store: store, renderer: R,
-    startMatch: startMatch, startDrill: startDrill, startCareer: startCareer, showAnalysis: showAnalysis, startCoach: startCoach, get coach() { return coach; }, toMenu: toMenu, setPaused: setPaused };
+    startMatch: startMatch, startDrill: startDrill, startCareer: startCareer, showAnalysis: showAnalysis, startCoach: startCoach, get coach() { return coach; }, get mode() { return mode; }, toMenu: toMenu, setPaused: setPaused };
 })();

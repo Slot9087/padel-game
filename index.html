@@ -77,10 +77,11 @@
   <div id="ui">
     <section id="s-menu" class="screen">
       <h1 style="font-size:min(15vw,72px)">PADEL</h1>
-      <p class="tag">Play it. Learn it. Prototype 0.3</p>
+      <p class="tag">Play it. Learn it. Prototype 0.4</p>
       <button class="big primary" data-go="career">Career<small id="careerSummary"></small></button>
       <button class="big" data-go="match">Quick match<small id="matchSummary"></small></button>
       <button class="big" data-go="drills">Drills<small>Seven short lessons, three stars each</small></button>
+      <button class="big" data-go="technique">Technique<small>Watch each stroke, then trace the swing with your finger</small></button>
       <button class="big ghost" data-go="player">Design your player</button>
       <button class="big ghost" data-go="settings">Settings</button>
     </section>
@@ -100,6 +101,12 @@
       <h2>Settings</h2>
       <div id="settingsForm" style="display:flex;flex-direction:column;gap:10px"></div>
       <button class="big primary" data-go="menu">Done</button>
+    </section>
+    <section id="s-technique" class="screen" hidden>
+      <h2>Technique</h2>
+      <p class="hint" id="techHint"></p>
+      <div id="techList" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button class="big ghost" data-go="menu">Back</button>
     </section>
     <section id="s-career" class="screen" hidden>
       <h2>Career</h2>

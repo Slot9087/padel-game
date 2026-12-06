@@ -127,5 +127,19 @@
     ctx.restore();
   }
 
-  root.Padel.Technique = { STROKES: STROKES, draw: draw, stepAt: stepAt };
+  // The racket's path from preparation, through contact, to the finish, as screen points inside the same box draw() uses.
+  function path(id, x, y, w, h) {
+    const s = STROKES[id], S = h / 3.0, ox = x + w * 0.36, oy = y + h * 0.93, pts = [];
+    const add = function (u) { const m = joints(poseAt(s, u)).rmid; pts.push([ox + m[0] * S, oy - m[1] * S]); };
+    for (let i = 0; i <= 11; i++) add(0.38 + 0.12 * i / 11);
+    const contact = pts.length - 1;
+    for (let i = 1; i <= 13; i++) add(0.68 + 0.14 * i / 13);
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return { pts: pts, contact: contact, len: len };
+  }
+  // Where the demonstration figure should be when the finger has reached point idx of the path.
+  function uAt(p, idx) { return idx <= p.contact ? 0.38 + 0.12 * idx / p.contact : 0.68 + 0.14 * (idx - p.contact) / (p.pts.length - 1 - p.contact); }
+
+  root.Padel.Technique = { STROKES: STROKES, draw: draw, stepAt: stepAt, path: path, uAt: uAt };
 })(window);

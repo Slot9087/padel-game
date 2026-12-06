@@ -418,7 +418,19 @@
     ctx.fillText('COACH: HOW TO PLAY THE', W / 2, y + fs * 1.3);
     ctx.fillStyle = '#e8ff3c'; ctx.font = '900 ' + fs * 1.5 + 'px system-ui, sans-serif';
     ctx.fillText(s.name.toUpperCase(), W / 2, y + fs * 2.8);
-    T.draw(ctx, x + w * 0.04, y + fs * 3, w * 0.92, figH, card.id, card.u, lk);
+    const bx = x + w * 0.04, by = y + fs * 3, bw = w * 0.92;
+    T.draw(ctx, bx, by, bw, figH, card.id, card.u, lk);
+    this.tracePath = null; this.coachBtn = null;
+    if (card.trace) {
+      const tp = this.tracePath = T.path(card.id, bx, by, bw, figH);
+      this.drawTrace(card.trace, tp, x, y + fs * 3 + figH + fs * 0.4, w, fs);
+      const bw2 = w * 0.5, bh2 = fs * 2.2, bx2 = (W - bw2) / 2, by2 = y + h - bh2 - fs * 0.5;
+      this.coachBtn = { x: bx2, y: by2, w: bw2, h: bh2 };
+      this.panel(bx2, by2, bw2, bh2, '#e8ff3c');
+      ctx.textAlign = 'center'; ctx.fillStyle = '#0b1d2c'; ctx.font = '800 ' + fs * 0.95 + 'px system-ui, sans-serif';
+      ctx.fillText('Continue', W / 2, by2 + bh2 * 0.66);
+      return;
+    }
     const step = T.stepAt(card.u), labels = ['PREPARE', 'CONTACT', 'FINISH'];
     let cy = y + fs * 3 + figH + fs * 0.4;
     for (let i = 0; i < 3; i++) {
@@ -433,6 +445,46 @@
     }
     ctx.textAlign = 'center'; ctx.fillStyle = '#b2bec3'; ctx.font = '600 ' + fs * 0.8 + 'px system-ui, sans-serif';
     ctx.fillText(card.u >= 1 ? 'Tap or press Space to play on' : 'Tap to skip', W / 2, y + h - fs * 0.8);
+  };
+
+  // "Your turn": the player traces the racket's path with a finger and gets three checks back.
+  Renderer.prototype.drawTrace = function (tr, tp, x, y0, w, fs) {
+    const ctx = this.ctx, W = this.W, pts = tp.pts;
+    function line(to, col, lw) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i <= to; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+    line(pts.length - 1, 'rgba(255,255,255,0.35)', 7);
+    if (tr.idx > 0) line(tr.idx, '#e8ff3c', 7);
+    const c = pts[tp.contact], s = pts[0], e = pts[pts.length - 1];
+    ctx.strokeStyle = '#e8ff3c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(c[0], c[1], 13, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#e8ff3c'; ctx.beginPath(); ctx.arc(c[0], c[1], 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0b1d2c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(e[0], e[1], 9, 0, 7); ctx.fill(); ctx.stroke();
+    const pulse = tr.phase === 'drawing' ? 0 : 3 * Math.sin(Date.now() / 160);
+    ctx.fillStyle = '#7bed9f'; ctx.beginPath(); ctx.arc(s[0], s[1], 13 + pulse, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.font = '800 ' + fs * 0.62 + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#7bed9f'; ctx.fillText('START', s[0], s[1] + 28);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('END', e[0], e[1] - 15);
+    if (tr.phase === 'drawing' && tr.finger) {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(tr.finger.x, tr.finger.y, 16, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#e8ff3c'; ctx.font = '800 ' + fs * 0.78 + 'px system-ui, sans-serif';
+    ctx.fillText('YOUR TURN: TRACE THE SWING WITH YOUR FINGER', W / 2, y0 + fs * 0.9);
+    if (tr.phase === 'result') {
+      let yy = y0 + fs * 2.4;
+      for (let i = 0; i < tr.checks.length; i++) {
+        const k = tr.checks[i];
+        ctx.fillStyle = k.ok ? '#7bed9f' : '#ff7675'; ctx.font = '700 ' + fs * 0.84 + 'px system-ui, sans-serif';
+        yy = this.wrap((k.ok ? '\u2713 ' : '\u2717 ') + k.text, W / 2, yy, w * 0.88, fs * 1.05) + fs * 0.3;
+      }
+    } else {
+      ctx.fillStyle = '#fff'; ctx.font = '600 ' + fs * 0.84 + 'px system-ui, sans-serif';
+      this.wrap(tr.phase === 'drawing' ? 'Through the ball and all the way to END.'
+        : 'Put your finger on START. Follow the line through the ball to END, at the speed of the real shot.', W / 2, y0 + fs * 2.6, w * 0.86, fs * 1.1);
+    }
   };
 
   // Left-aligned text that shrinks to fit on the given number of lines.
@@ -479,7 +531,11 @@
     ents.sort(function (a, c) { return c.y - a.y; });
     for (let i = 0; i < ents.length; i++) ents[i].f();
 
-    if (ui.backdrop) { ctx.fillStyle = 'rgba(6,12,18,0.72)'; ctx.fillRect(0, 0, this.W, this.H); return; }
+    if (ui.backdrop) {
+      ctx.fillStyle = 'rgba(6,12,18,0.72)'; ctx.fillRect(0, 0, this.W, this.H);
+      if (ui.coachCard) this.drawCoach(ui.coachCard, ui.look);
+      return;
+    }
     this.drawHud(g, ui);
     if (g.state !== 'ready' && g.state !== 'over') this.drawControls(ui, g);
     this.drawOverlay(g);
