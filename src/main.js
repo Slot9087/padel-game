@@ -9,7 +9,7 @@
   // ---------------------------------------------------------------- saved data
   const KEY = 'padel.v1';
   const store = { look: Object.assign({}, Padel.DEFAULT_LOOK),
-    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', swing: true, sound: true },
+    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', swing: true, view3d: true, sound: true },
     best: {}, seen: {},
     career: { attrs: { speed: 0, control: 0, power: 0 }, points: 0, beaten: {}, goals: {} } };
   try {
@@ -203,6 +203,7 @@
       function () { if (s.technique === 'first') { store.seen = {}; save(); } });
     chips(f, 'Your turn: trace the swing with your finger after each demonstration', [[true, 'On'], [false, 'Off']], s, 'swing');
     chips(f, 'Sound', [[true, 'On'], [false, 'Off']], s, 'sound');
+    chips(f, 'Graphics', [[true, '3D'], [false, 'Classic 2D']], s, 'view3d');
   }
   function buildPauseSound() {
     const f = $('pauseSound'); f.innerHTML = ''; f.className = '';
@@ -447,6 +448,7 @@
     const w = Math.floor(Math.min(window.innerWidth, window.innerHeight * 0.62));
     frame.style.width = w + 'px';
     R.resize();
+    if (Padel.View3D && Padel.View3D.resize) Padel.View3D.resize();
     const W = R.W, H = R.H, r = W * 0.088;
     ui.buttons = [
       { type: 'drive', key: 'J', x: W - r * 1.4, y: H - r * 1.7, r: r, down: false },
@@ -589,9 +591,10 @@
   let last = performance.now(), prevState = game.state;
   function frameTick(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    let adv = 0; // how much game time passes this frame, for the 3D animations
     if (mode === 'menu') {
       if (game.state === 'over') game.newMatch();
-      if (!document.hidden) game.update(dt, { mx: 0, my: 0, aim: 0, shot: null });
+      if (!document.hidden) { game.update(dt, { mx: 0, my: 0, aim: 0, shot: null }); adv = dt; }
     } else if (coach && !paused) {
       coach.t += dt;
       // Once the demonstration has played, it is the player's turn to trace the swing.
@@ -609,12 +612,15 @@
     } else if (!paused) {
       readMove();
       game.update(dt * speed, input);
-      if (mode === 'play') checkCoach();
+      if (mode === 'play') { adv = dt * speed; checkCoach(); }
       if (game.state === 'over' && prevState !== 'over') overAt = now;
       pauseBtn.hidden = game.state === 'over' || game.state === 'ready';
     }
     prevState = game.state;
     playEvents();
+    const V3 = Padel.View3D;
+    ui.use3d = !!(store.settings.view3d && V3 && V3.ready);
+    if (V3 && V3.ready) { V3.setVisible(ui.use3d); if (ui.use3d) V3.render(game, ui, adv); }
     R.draw(game, ui);
     if (!$('s-player').hidden) drawPreview(now);
     requestAnimationFrame(frameTick);

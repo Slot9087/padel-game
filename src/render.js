@@ -502,10 +502,9 @@
     if (line) ctx.fillText(line, x, yy);
   };
 
-  Renderer.prototype.draw = function (g, ui) {
+  // The 2D court, players and ball. Skipped when the 3D view is drawing them instead.
+  Renderer.prototype.drawWorld = function (g, ui) {
     const ctx = this.ctx, b = g.ball;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.textBaseline = 'alphabetic';
     this.drawCourt();
 
     if (g.drill && g.zone && g.state !== 'over') {
@@ -530,6 +529,15 @@
     } });
     ents.sort(function (a, c) { return c.y - a.y; });
     for (let i = 0; i < ents.length; i++) ents[i].f();
+
+  };
+
+  Renderer.prototype.draw = function (g, ui) {
+    const ctx = this.ctx, b = g.ball;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.textBaseline = 'alphabetic';
+    if (ui.use3d) ctx.clearRect(0, 0, this.W, this.H);
+    else this.drawWorld(g, ui);
 
     if (ui.backdrop) {
       ctx.fillStyle = 'rgba(6,12,18,0.72)'; ctx.fillRect(0, 0, this.W, this.H);

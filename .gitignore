@@ -4,3 +4,4 @@ www/
 *.jks
 keystore.properties
 dist/
+assets/models/
