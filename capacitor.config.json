@@ -1,6 +1,6 @@
 {
-  "appId": "com.slot9087.padel",
-  "appName": "Padel",
+  "appId": "app.padelsense.game",
+  "appName": "Padel Sense",
   "webDir": "www",
   "android": {
     "backgroundColor": "#060c12"

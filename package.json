@@ -1,8 +1,8 @@
 {
   "name": "padel-game",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Padel game prototype, wrapped for Android and iOS with Capacitor",
+  "description": "Padel Sense: a padel game that teaches real tactics and technique",
   "scripts": {
     "test": "node tools/simtest.js",
     "serve": "node tools/serve.js",
@@ -15,6 +15,8 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/cli": "^9.1.0",
     "@capacitor/core": "^9.1.0",
+    "puppeteer": "^26.0.0",
+    "sharp": "^0.35.6",
     "three": "^0.187.0"
   }
 }

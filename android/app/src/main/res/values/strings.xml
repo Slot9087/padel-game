@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Padel</string>
-    <string name="title_activity_main">Padel</string>
-    <string name="package_name">com.slot9087.padel</string>
-    <string name="custom_url_scheme">com.slot9087.padel</string>
+    <string name="app_name">Padel Sense</string>
+    <string name="title_activity_main">Padel Sense</string>
+    <string name="package_name">app.padelsense.game</string>
+    <string name="custom_url_scheme">app.padelsense.game</string>
 </resources>

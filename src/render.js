@@ -310,12 +310,15 @@
     }
     const j = ui.joy;
     const jx = j.active ? j.ox : ui.joyHome.x, jy = j.active ? j.oy : ui.joyHome.y;
-    ctx.strokeStyle = 'rgba(255,255,255,' + (j.active ? 0.5 : 0.22) + ')'; ctx.lineWidth = 2;
+    // dark backing so the stick stays visible over a light floor in the 3D view
+    ctx.fillStyle = 'rgba(8,16,24,' + (j.active ? 0.5 : 0.38) + ')';
+    ctx.beginPath(); ctx.arc(jx, jy, ui.joyR * 1.08, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + (j.active ? 0.8 : 0.55) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(jx, jy, ui.joyR, 0, 7); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,' + (j.active ? 0.55 : 0.2) + ')';
+    ctx.fillStyle = 'rgba(255,255,255,' + (j.active ? 0.7 : 0.45) + ')';
     ctx.beginPath(); ctx.arc(jx + j.dx * ui.joyR, jy + j.dy * ui.joyR, ui.joyR * 0.45, 0, 7); ctx.fill();
     if (!j.active) {
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '600 ' + ui.joyR * 0.28 + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '700 ' + ui.joyR * 0.28 + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('MOVE', jx, jy + ui.joyR * 1.4);
     }
   };

@@ -1,4 +1,4 @@
-package com.slot9087.padel;
+package app.padelsense.game;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

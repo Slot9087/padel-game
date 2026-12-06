@@ -8,6 +8,7 @@
 
   // ---------------------------------------------------------------- saved data
   const KEY = 'padel.v1';
+  const APP_VERSION = '1.0.0';
   const store = { look: Object.assign({}, Padel.DEFAULT_LOOK),
     settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', swing: true, view3d: true, sound: true },
     best: {}, seen: {},
@@ -204,6 +205,24 @@
     chips(f, 'Your turn: trace the swing with your finger after each demonstration', [[true, 'On'], [false, 'Off']], s, 'swing');
     chips(f, 'Sound', [[true, 'On'], [false, 'Off']], s, 'sound');
     chips(f, 'Graphics', [[true, '3D'], [false, 'Classic 2D']], s, 'view3d');
+    // About: version, privacy policy, credits, and a way to wipe everything saved on this device.
+    const about = document.createElement('div'); about.className = 'group';
+    const lab = document.createElement('label'); lab.textContent = 'About'; about.appendChild(lab);
+    const info = document.createElement('p'); info.className = 'hint';
+    info.textContent = 'Version ' + APP_VERSION + '. Your progress is saved only on this device. Nothing is sent anywhere.';
+    about.appendChild(info);
+    const links = document.createElement('p'); links.className = 'hint'; links.style.marginTop = '8px';
+    const pp = document.createElement('a'); pp.href = 'privacy.html'; pp.target = '_blank'; pp.rel = 'noopener'; pp.textContent = 'Privacy policy'; pp.style.color = '#e8ff3c';
+    const cr = document.createElement('a'); cr.href = 'credits.html'; cr.target = '_blank'; cr.rel = 'noopener'; cr.textContent = 'Credits and licences'; cr.style.color = '#e8ff3c'; cr.style.marginLeft = '16px';
+    links.appendChild(pp); links.appendChild(cr); about.appendChild(links);
+    const wipe = document.createElement('button'); wipe.className = 'mini'; wipe.style.background = '#b33a3a'; wipe.textContent = 'Erase all saved data';
+    wipe.addEventListener('click', function () {
+      if (!window.confirm('Erase your career, drill scores, player design and settings from this device? This cannot be undone.')) return;
+      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+      location.reload();
+    });
+    about.appendChild(wipe);
+    f.appendChild(about);
   }
   function buildPauseSound() {
     const f = $('pauseSound'); f.innerHTML = ''; f.className = '';
