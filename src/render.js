@@ -404,6 +404,52 @@
     }
   };
 
+  // The coaching moment: the game is frozen and a side-on figure shows the stroke in three steps.
+  Renderer.prototype.drawCoach = function (card, lk) {
+    const ctx = this.ctx, W = this.W, H = this.H, fs = Math.max(13, W * 0.04);
+    const T = Padel.Technique, s = T.STROKES[card.id];
+    if (!s) return;
+    ctx.fillStyle = 'rgba(6,12,18,0.72)'; ctx.fillRect(0, 0, W, H);
+    const w = W * 0.92, x = (W - w) / 2, figH = Math.min(H * 0.3, w * 0.62), cueH = fs * 3.3;
+    const h = fs * 3 + figH + cueH * 3 + fs * 2.6, y = Math.max(H * 0.04, (H - h) / 2);
+    this.panel(x, y, w, h, 'rgba(10,26,40,0.98)');
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#b2bec3'; ctx.font = '600 ' + fs * 0.8 + 'px system-ui, sans-serif';
+    ctx.fillText('COACH: HOW TO PLAY THE', W / 2, y + fs * 1.3);
+    ctx.fillStyle = '#e8ff3c'; ctx.font = '900 ' + fs * 1.5 + 'px system-ui, sans-serif';
+    ctx.fillText(s.name.toUpperCase(), W / 2, y + fs * 2.8);
+    T.draw(ctx, x + w * 0.04, y + fs * 3, w * 0.92, figH, card.id, card.u, lk);
+    const step = T.stepAt(card.u), labels = ['PREPARE', 'CONTACT', 'FINISH'];
+    let cy = y + fs * 3 + figH + fs * 0.4;
+    for (let i = 0; i < 3; i++) {
+      const on = i === step;
+      if (on) this.panel(x + w * 0.03, cy, w * 0.94, cueH - 4, 'rgba(232,255,60,0.14)');
+      ctx.textAlign = 'left';
+      ctx.fillStyle = on ? '#e8ff3c' : 'rgba(255,255,255,0.4)'; ctx.font = '800 ' + fs * 0.68 + 'px system-ui, sans-serif';
+      ctx.fillText((i + 1) + '  ' + labels[i], x + w * 0.06, cy + fs * 0.95);
+      ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.45)'; ctx.font = (on ? '600 ' : '500 ') + fs * 0.78 + 'px system-ui, sans-serif';
+      this.wrapLeft(s.cues[i], x + w * 0.06, cy + fs * 1.9, w * 0.88, fs * 0.98, 2);
+      cy += cueH;
+    }
+    ctx.textAlign = 'center'; ctx.fillStyle = '#b2bec3'; ctx.font = '600 ' + fs * 0.8 + 'px system-ui, sans-serif';
+    ctx.fillText(card.u >= 1 ? 'Tap or press Space to play on' : 'Tap to skip', W / 2, y + h - fs * 0.8);
+  };
+
+  // Left-aligned text that shrinks to fit on the given number of lines.
+  Renderer.prototype.wrapLeft = function (text, x, y, maxW, lh, maxLines) {
+    const ctx = this.ctx, base = ctx.font;
+    let size = parseFloat(base.match(/([\d.]+)px/)[1]);
+    while (ctx.measureText(text).width > maxW * maxLines * 0.97 && size > 8) { size -= 0.5; ctx.font = base.replace(/[\d.]+px/, size + 'px'); }
+    if (ctx.measureText(text).width <= maxW) { ctx.fillText(text, x, y); return; }
+    const words = text.split(' ');
+    let line = '', yy = y;
+    for (let i = 0; i < words.length; i++) {
+      const t = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, yy); line = words[i]; yy += lh; } else line = t;
+    }
+    if (line) ctx.fillText(line, x, yy);
+  };
+
   Renderer.prototype.draw = function (g, ui) {
     const ctx = this.ctx, b = g.ball;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -437,6 +483,7 @@
     this.drawHud(g, ui);
     if (g.state !== 'ready' && g.state !== 'over') this.drawControls(ui, g);
     this.drawOverlay(g);
+    if (ui.coachCard) this.drawCoach(ui.coachCard, ui.look);
   };
 
   Padel.Renderer = Renderer;

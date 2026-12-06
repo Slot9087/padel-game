@@ -332,6 +332,8 @@
     const oppNet = this.oppAtNet(p.team);
     if (this.drill && p.id === 0) this.drillFail = this.drill.check ? this.drill.check({ type: type, walls: b.walls, z: b.z }) : null;
     const rec = b.z >= 1.8 ? (ly >= 6.5 ? 'smash' : 'bandeja') : oppNet === 2 ? 'lob' : 'drive';
+    // Which stroke to demonstrate in the coaching moment (a drive taken before the bounce is a volley).
+    if (p.id === 0 && p.human && type !== 'serve') this.coachShot = (type === 'drive' && b.bounces === 0) ? 'volley' : type;
     launch(b, p.team, type, aim, q + (Q_MOD[type] || 0), this.rng, p.pace);
     b.low = LOW_BOUNCE[type] || 0;
     b.lastTeam = p.team; b.bounces = 0; b.walls = 0; b.dead = null; b.held = false;

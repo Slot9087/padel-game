@@ -9,12 +9,12 @@
   // ---------------------------------------------------------------- saved data
   const KEY = 'padel.v1';
   const store = { look: Object.assign({}, Padel.DEFAULT_LOOK),
-    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, sound: true },
-    best: {},
+    settings: { gamesPerSet: 6, bestOf: 1, golden: false, tiebreak: true, level: 5, style: 'balanced', coach: true, technique: 'first', sound: true },
+    best: {}, seen: {},
     career: { attrs: { speed: 0, control: 0, power: 0 }, points: 0, beaten: {}, goals: {} } };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (saved) { Object.assign(store.look, saved.look); Object.assign(store.settings, saved.settings); Object.assign(store.best, saved.best);
+    if (saved) { Object.assign(store.look, saved.look); Object.assign(store.settings, saved.settings); Object.assign(store.best, saved.best); Object.assign(store.seen, saved.seen);
       if (saved.career) { Object.assign(store.career, saved.career); store.career.attrs = Object.assign({ speed: 0, control: 0, power: 0 }, saved.career.attrs); } }
   } catch (e) { /* storage unavailable: play with defaults */ }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } }
@@ -26,7 +26,19 @@
     look: store.look, coach: true, backdrop: true, paused: false };
   const keys = {};
   const Career = Padel.Career;
-  let mode = 'menu', paused = false, overAt = 0, lastStart = null, current = null;
+  let mode = 'menu', paused = false, overAt = 0, lastStart = null, current = null, coach = null;
+  const DRILL_STROKE = { deep: 'drive', lob: 'lob', glass: 'drive', smash: 'smash', bandeja: 'bandeja', vibora: 'vibora', aim: 'volley' };
+  const COACH_SECONDS = 4.2;
+  function startCoach(id) { coach = { id: id, t: 0 }; ui.coachCard = { id: id, u: 0 }; ui.joy.active = false; ui.joy.dx = ui.joy.dy = 0; }
+  function endCoach() { coach = null; ui.coachCard = null; input.shot = null; }
+  // After the player hits: show the technique for that stroke, depending on the setting.
+  function checkCoach() {
+    const id = game.coachShot;
+    if (!id) return;
+    game.coachShot = null;
+    const m = store.settings.technique;
+    if (m === 'always' || (m === 'first' && !store.seen[id])) { store.seen[id] = true; save(); startCoach(id); }
+  }
   let game = backdropGame();
 
   function backdropGame() { const g = new Padel.Game({ auto: true }); g.start(); return g; }
@@ -49,10 +61,11 @@
   }
   function toMenu(screen) {
     mode = 'menu'; paused = false; ui.backdrop = true; ui.paused = false;
-    game = backdropGame(); pauseBtn.hidden = true;
+    game = backdropGame(); pauseBtn.hidden = true; endCoach();
     show(screen || 'menu');
   }
   function begin(g, starter) {
+    endCoach();
     game = g; mode = 'play'; paused = false; ui.backdrop = false; ui.paused = false; lastStart = starter;
     ui.coach = store.settings.coach;
     input.shot = null; ui.joy.active = false; ui.joy.dx = ui.joy.dy = 0;
@@ -124,6 +137,8 @@
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return [n, String(n)]; }), s, 'level');
     chips(f, 'Opponent style in quick matches', [['balanced', 'All-rounders'], ['wall', 'The wall'], ['lobber', 'Lobbers'], ['attacker', 'Attackers']], s, 'style');
     chips(f, 'Coach hints during play', [[true, 'On'], [false, 'Off']], s, 'coach');
+    chips(f, 'Technique coaching (pauses to show you the stroke)', [['first', 'First time for each shot'], ['always', 'Every shot'], ['off', 'Off']], s, 'technique',
+      function () { if (s.technique === 'first') { store.seen = {}; save(); } });
     chips(f, 'Sound', [[true, 'On'], [false, 'Off']], s, 'sound');
   }
   function buildPauseSound() {
@@ -396,7 +411,13 @@
   // Returns true when the tap or key was used to move past a title or result screen.
   function advanceScreens() {
     if (mode !== 'play' || paused) return true;
-    if (game.state === 'ready') { game.start(); return true; }
+    if (coach) { if (coach.t > 0.5) endCoach(); return true; }
+    if (game.state === 'ready') {
+      game.start();
+      // A drill opens with a demonstration of the stroke it teaches.
+      if (game.drill && store.settings.technique !== 'off') startCoach(DRILL_STROKE[game.drill.id]);
+      return true;
+    }
     if (game.state === 'over') {
       if (performance.now() - overAt > 900) {
         if (game.drill) {
@@ -487,9 +508,14 @@
     if (mode === 'menu') {
       if (game.state === 'over') game.newMatch();
       if (!document.hidden) game.update(dt, { mx: 0, my: 0, aim: 0, shot: null });
+    } else if (coach && !paused) {
+      coach.t += dt;
+      ui.coachCard.u = Math.min(1, coach.t / COACH_SECONDS);
+      if (coach.t > COACH_SECONDS + 2.5) endCoach();
     } else if (!paused) {
       readMove();
       game.update(dt * speed, input);
+      if (mode === 'play') checkCoach();
       if (game.state === 'over' && prevState !== 'over') overAt = now;
       pauseBtn.hidden = game.state === 'over' || game.state === 'ready';
     }
@@ -503,5 +529,5 @@
   show('menu');
 
   window.__padel = { get game() { return game; }, input: input, ui: ui, store: store, renderer: R,
-    startMatch: startMatch, startDrill: startDrill, startCareer: startCareer, showAnalysis: showAnalysis, toMenu: toMenu, setPaused: setPaused };
+    startMatch: startMatch, startDrill: startDrill, startCareer: startCareer, showAnalysis: showAnalysis, startCoach: startCoach, get coach() { return coach; }, toMenu: toMenu, setPaused: setPaused };
 })();
