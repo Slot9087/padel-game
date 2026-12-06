@@ -1,0 +1,19 @@
+{
+  "name": "padel-game",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Padel game prototype, wrapped for Android and iOS with Capacitor",
+  "scripts": {
+    "test": "node tools/simtest.js",
+    "serve": "node tools/serve.js",
+    "www": "node tools/build-www.js",
+    "sync": "node tools/build-www.js && npx cap sync android",
+    "apk": "node tools/build-www.js && npx cap sync android && cd android && gradlew.bat assembleDebug"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  }
+}

@@ -8,7 +8,8 @@
 <style>
   html, body { margin: 0; height: 100%; background: #060c12; overflow: hidden; overscroll-behavior: none;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
-  body { display: flex; justify-content: center; }
+  body { display: flex; justify-content: center; box-sizing: border-box;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   #frame { position: relative; height: 100%; }
   canvas#game { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #pauseBtn { position: absolute; top: 1.8%; left: 2.5%; width: 11%; aspect-ratio: 1; border-radius: 12px; border: 0;
@@ -76,10 +77,10 @@
   <div id="ui">
     <section id="s-menu" class="screen">
       <h1 style="font-size:min(15vw,72px)">PADEL</h1>
-      <p class="tag">Play it. Learn it. Prototype 0.2</p>
+      <p class="tag">Play it. Learn it. Prototype 0.3</p>
       <button class="big primary" data-go="career">Career<small id="careerSummary"></small></button>
       <button class="big" data-go="match">Quick match<small id="matchSummary"></small></button>
-      <button class="big" data-go="drills">Drills<small>Five short lessons, three stars each</small></button>
+      <button class="big" data-go="drills">Drills<small>Seven short lessons, three stars each</small></button>
       <button class="big ghost" data-go="player">Design your player</button>
       <button class="big ghost" data-go="settings">Settings</button>
     </section>

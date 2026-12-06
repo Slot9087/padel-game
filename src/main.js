@@ -337,6 +337,14 @@
   $('restartBtn').addEventListener('click', function () { if (lastStart) lastStart(); });
   $('quitBtn').addEventListener('click', function () { toMenu('menu'); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) setPaused(true); });
+  // Inside the phone app: the Android back button pauses a match, and leaves a menu screen for the main menu.
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    window.Capacitor.Plugins.App.addListener('backButton', function () {
+      if (mode === 'play' && game.state !== 'over' && game.state !== 'ready') setPaused(!paused);
+      else if (!$('s-menu').hidden) window.Capacitor.Plugins.App.minimizeApp();
+      else toMenu('menu');
+    });
+  }
 
   // ---------------------------------------------------------------- layout
   function layout() {
